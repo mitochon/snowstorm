@@ -33,6 +33,14 @@ public class IdentifierCacheManager implements Runnable {
 	@Value("${cis.cache.concept-prefetch-count}")
 	private int conceptIdPrefetchCount;
 
+	// Below this threshold, the cache does not check for expired issued ids to release.
+	@Value("${cis.cache.recently-issued-window:10000}")
+	private int recentlyIssuedWindow;
+
+	// Duration (in hours) an issued id is kept marked as unavailable before it's eligible for release
+	@Value("${cis.cache.recently-issued-max-age-hours:24}")
+	private int recentlyIssuedMaxAgeHours;
+
 	// Separate cache for each namespace/partition combination configured.
 	private Set<IdentifierCache> identifierCaches = Collections.synchronizedSet(new HashSet<>());
 	private Thread cacheDaemon;
@@ -42,7 +50,8 @@ public class IdentifierCacheManager implements Runnable {
 	private static final Logger logger = LoggerFactory.getLogger(IdentifierCacheManager.class);
 
 	public void addCache(int namespaceId, String partitionId, int quantity) {
-		identifierCaches.add(new IdentifierCache(namespaceId, partitionId, quantity));
+		long recentlyIssuedMaxAgeMillis = recentlyIssuedMaxAgeHours * 60L * 60 * 1000;
+		identifierCaches.add(new IdentifierCache(namespaceId, partitionId, quantity, recentlyIssuedWindow, recentlyIssuedMaxAgeMillis));
 	}
 
 	@PostConstruct
@@ -98,6 +107,8 @@ public class IdentifierCacheManager implements Runnable {
 		try {
 			//Work through each cache and see if number of identifiers is below top up level
 			for (IdentifierCache thisCache : identifierCaches) {
+				// Release expired ids
+				thisCache.evictExpiredIssuedIds();
 				if ((double)thisCache.identifiersAvailable() < (double)thisCache.getMaxCapacity() * topUpLevel) {
 					topUp(thisCache, 0);
 				}
