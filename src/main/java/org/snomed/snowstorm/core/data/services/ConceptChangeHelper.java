@@ -21,6 +21,7 @@ import org.snomed.snowstorm.core.data.domain.*;
 import org.snomed.snowstorm.core.util.SPathUtil;
 import org.snomed.snowstorm.core.util.TimerUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
@@ -52,6 +53,9 @@ public class ConceptChangeHelper {
 
     @Autowired
     private VersionControlHelper versionControlHelper;
+
+    @Value("${branch-review.include-inferred-relationship-changes:false}")
+    private boolean includeInferredRelationshipChanges;
 
     /**
      * Return Concept identifiers that have been modified on the given Branch between the given time range.
@@ -252,7 +256,7 @@ public class ConceptChangeHelper {
         NativeQueryBuilder builder = new NativeQueryBuilder()
                 .withQuery(bool(b -> b
                         .must(termsQuery("_id", versionsReplaced))
-                        .mustNot(getNonStatedRelationshipClause())))
+                        .mustNot(getIgnoredRelationshipClauses())))
                 .withPageable(LARGE_PAGE);
         if (limitFieldsFetched.length > 0) {
             builder.withSourceFilter(new FetchSourceFilter(null, limitFieldsFetched, null));
@@ -264,11 +268,16 @@ public class ConceptChangeHelper {
         return termsQuery(Relationship.Fields.CHARACTERISTIC_TYPE_ID, List.of(Concepts.INFERRED_RELATIONSHIP, Concepts.ADDITIONAL_RELATIONSHIP));
     }
 
+    // Relationship changes to ignore: inferred and additional, unless configured to include them
+    private List<Query> getIgnoredRelationshipClauses() {
+        return includeInferredRelationshipChanges ? List.of() : List.of(getNonStatedRelationshipClause());
+    }
+
     private NativeQueryBuilder newSearchQuery(Query query) {
         return new NativeQueryBuilder()
                 .withQuery(bool(b -> b
                         .must(query)
-                        .mustNot(getNonStatedRelationshipClause())))
+                        .mustNot(getIgnoredRelationshipClauses())))
                 .withPageable(LARGE_PAGE);
     }
 
