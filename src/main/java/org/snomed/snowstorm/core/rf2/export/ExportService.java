@@ -27,6 +27,7 @@ import org.springframework.data.elasticsearch.core.SearchHitsIterator;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.client.elc.NativeQueryBuilder;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,8 @@ public class ExportService {
 	private final ExecutorService executorService;
 	private final SBranchService sBranchService;
 
+	@Value("${export.rf2.stated-concrete-relationships.enabled:false}")
+	private boolean exportStatedConcreteRelationships;
 
 	public ExportService(VersionControlHelper versionControlHelper, ElasticsearchOperations elasticsearchOperations, QueryService queryService,
 						 ExportConfigurationRepository exportConfigurationRepository, BranchService branchService,
@@ -304,9 +307,24 @@ public class ExportService {
 					Query relationshipBranchCritera = selectionBranchCriteria.getEntityBranchCriteria(Relationship.class);
 					BoolQuery.Builder relationshipQuery = getContentQuery(exportType, moduleIds, startEffectiveTime, relationshipBranchCritera);
 					relationshipQuery.must(termQuery(Relationship.Fields.CHARACTERISTIC_TYPE_ID, Concepts.STATED_RELATIONSHIP));
+					if (exportStatedConcreteRelationships) {
+						// Concrete stated relationships are written to their own file below
+						relationshipQuery.must(existsQuery(Relationship.Fields.DESTINATION_ID));
+					}
 					int statedRelationshipLines = exportComponents(Relationship.class, entryDirectoryPrefix, "Terminology/", "sct2_StatedRelationship_", filenameEffectiveDate, exportType, zipOutputStream,
 							relationshipQuery.build()._toQuery(), transientEffectiveTime, null, codeSystemRF2Name, null);
 					logger.info("{} stated relationship states exported", statedRelationshipLines);
+
+					if (exportStatedConcreteRelationships) {
+						// Write Concrete Stated Relationships
+						relationshipQuery = getContentQuery(exportType, moduleIds, startEffectiveTime, relationshipBranchCritera);
+						relationshipQuery.must(termQuery(Relationship.Fields.CHARACTERISTIC_TYPE_ID, Concepts.STATED_RELATIONSHIP));
+						relationshipQuery.must(existsQuery(Relationship.Fields.VALUE));
+						int statedConcreteRelationshipLines = exportComponents(Relationship.class, entryDirectoryPrefix, "Terminology/", "sct2_StatedRelationshipConcreteValues_", filenameEffectiveDate, exportType,
+								zipOutputStream,
+								relationshipQuery.build()._toQuery(), transientEffectiveTime, null, codeSystemRF2Name, null);
+						logger.info("{} concrete stated relationship states exported", statedConcreteRelationshipLines);
+					}
 
 					// Write Inferred non-concrete Relationships
 					relationshipQuery = getContentQuery(exportType, moduleIds, startEffectiveTime, relationshipBranchCritera);
