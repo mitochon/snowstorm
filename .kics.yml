@@ -1,0 +1,9 @@
+# KICS (Checkmarx One IaC scanning) configuration.
+# docker-compose.yml here is a local dev-environment file only and is never used for
+# deployment, so it's excluded from IaC scanning rather than suppressed finding-by-finding.
+#
+# Note: KICS does not auto-discover this file - whatever invokes the scan (currently the
+# shared Azure pipeline template in SEED InnerSource/HIP-Pipeline-Templates) needs to pass
+# it explicitly, e.g. `kics scan --config .kics.yml ...` or the equivalent CxOne CLI flag.
+exclude-paths:
+  - docker-compose.yml
