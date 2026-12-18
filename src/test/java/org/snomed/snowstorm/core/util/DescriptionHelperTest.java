@@ -118,7 +118,17 @@ class DescriptionHelperTest {
 		addDescription(concept, "51000000010", newSynonymType, "preferred term using synonym subtype", Concepts.PREFERRED);
 
 		concept.setRequestedLanguageDialects(Config.DEFAULT_LANGUAGE_DIALECTS);
-		assertEquals("preferred term using synonym subtype", concept.getPt().getTerm());
+
+		// Disabled by default: the subtype is ignored and the language-only fallback picks one of the acceptable synonyms
+		assertTrue(Set.of("a synonym", "another synonym").contains(concept.getPt().getTerm()));
+
+		try {
+			DescriptionHelper.configure(true);
+			assertEquals("preferred term using synonym subtype", concept.getPt().getTerm());
+		} finally {
+			// Static state is shared across tests in the same JVM, restore the default
+			DescriptionHelper.configure(false);
+		}
 	}
 
 	private static void addDescription(Concept concept, String number, String fsn, String the_fsn, String acceptabilityConstant) {

@@ -18,6 +18,13 @@ public class DescriptionHelper {
 
 	public static final Set<String> STANDARD_DESCRIPTION_TYPES = Set.of(Concepts.FSN, Concepts.SYNONYM, Concepts.TEXT_DEFINITION);
 
+	// When no preferred synonym exists, allow a preferred description of a non-standard type (synonym subtype) as the PT
+	private static boolean allowSynonymSubtypePt = false;
+
+	public static void configure(boolean allowSynonymSubtypePreferredTerm) {
+		allowSynonymSubtypePt = allowSynonymSubtypePreferredTerm;
+	}
+
 	public static TermLangPojo getFsnDescriptionTermAndLang(Set<Description> descriptions, List<LanguageDialect> languageDialects) {
 		return getFsnDescription(descriptions, languageDialects).map(d -> new TermLangPojo(d.getTerm(), d.getLang())).orElse(new TermLangPojo());
 	}
@@ -47,11 +54,11 @@ public class DescriptionHelper {
 		// No preferred description of the correct type found
 
 
-		if (Concepts.SYNONYM.equals(descriptionType)) {
+		if (allowSynonymSubtypePt && Concepts.SYNONYM.equals(descriptionType)) {
 			// Extension may have added a synonym subtype (the case in Singapore)
 			// Description must be preferred but the type could be anything that is not FSN, DEF or SYN
-			Predicate<String> typePredicate2 = Predicate.not(STANDARD_DESCRIPTION_TYPES::contains);
-			Description description = selectDescription(descriptions, languageDialects, typePredicate2);
+			Predicate<String> synonymSubtypePredicate = Predicate.not(STANDARD_DESCRIPTION_TYPES::contains);
+			Description description = selectDescription(descriptions, languageDialects, synonymSubtypePredicate);
 			if (description != null) return description;
 		}
 

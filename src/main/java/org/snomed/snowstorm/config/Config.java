@@ -21,6 +21,7 @@ import org.snomed.snowstorm.core.data.services.pojo.DescriptionCriteria;
 import org.snomed.snowstorm.core.data.services.servicehook.CommitServiceHookClient;
 import org.snomed.snowstorm.core.data.services.traceability.TraceabilityLogService;
 import org.snomed.snowstorm.core.pojo.LanguageDialect;
+import org.snomed.snowstorm.core.util.DescriptionHelper;
 import org.snomed.snowstorm.ecl.SECLObjectFactory;
 import org.snomed.snowstorm.ecl.validation.ECLPreprocessingService;
 import org.snomed.snowstorm.mrcm.MRCMLoader;
@@ -111,6 +112,9 @@ public abstract class Config extends ElasticsearchConfig {
 
 	@Value("${search.term.maximumLength}")
 	private int searchTermMaximumLength;
+
+	@Value("${description.preferred-term.allow-synonym-subtypes:false}")
+	private boolean allowSynonymSubtypePreferredTerm;
 
 	@Value("${snowstorm.branch-change.message.enabled}" )
 	private boolean jmsMessageEnabled;
@@ -215,6 +219,9 @@ public abstract class Config extends ElasticsearchConfig {
 
 		// Push configured term constraints into static field
 		DescriptionCriteria.configure(searchTermMinimumLength, searchTermMaximumLength);
+
+		// Push configured preferred term selection into static field
+		DescriptionHelper.configure(allowSynonymSubtypePreferredTerm);
 	}
 
 	private void configureBranchSaveListeners() {
